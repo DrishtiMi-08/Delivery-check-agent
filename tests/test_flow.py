@@ -55,3 +55,14 @@ def test_lost_response_does_not_double_book():
     finally:
         random.random = original
     assert len(mock.writes) == 1
+
+def test_sunday_is_not_counted():
+    c, tms = convo(today=date(2026, 12, 25))            # Friday
+    c.receive("deliver on Tuesday morning")             # Sat, Mon, Tue = 3 days
+    c.receive("yes")
+    assert tms.writes[0][1]["date"] == "2026-12-29"
+
+def test_fourth_day_rejected():
+    c, tms = convo(today=date(2026, 12, 25))
+    c.receive("deliver on Wednesday morning")
+    assert c.state == "open" and tms.writes == []
