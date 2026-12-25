@@ -40,7 +40,10 @@ def message(conversation_id: str, body: Message):
     conversation = store.get(conversation_id)
     if not conversation:
         raise HTTPException(404)
+    phone = conversation.ndr["customer"]["phone"]
+    if store.is_opted_out(phone):                       # STOP may have come from another chat
+        return {"messages": []}
     replies = conversation.receive(body.text)
     if conversation.state == "opted_out":
-        store.opt_out(conversation.ndr["customer"]["phone"])
+        store.opt_out(phone)
     return {"messages": reply(replies)}

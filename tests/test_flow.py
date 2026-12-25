@@ -66,3 +66,15 @@ def test_fourth_day_rejected():
     c, tms = convo(today=date(2026, 12, 25))
     c.receive("deliver on Wednesday morning")
     assert c.state == "open" and tms.writes == []
+
+def test_stop_is_honoured_when_tms_is_down():
+    from app.tms import TMSError
+    c, tms = convo()
+
+    def down(*args):
+        raise TMSError("down")
+
+    tms.write = down
+    c.receive("STOP")
+    assert c.state == "opted_out" and not c.opt_out_synced
+    assert c.receive("hello") == []

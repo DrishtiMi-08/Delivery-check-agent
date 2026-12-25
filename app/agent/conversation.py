@@ -28,6 +28,7 @@ class Conversation:
         self.state, self.pending, self.slot, self.day = "open", None, None, None
         self.draft = None      # address waiting for a valid pincode
         self.timeline = []
+        self.opt_out_synced = True   # False if the TMS still has to be told about a STOP
 
     def say(self, key, **kw):
         templates = MESSAGES[self.lang]
@@ -67,9 +68,7 @@ class Conversation:
         intent = parsed["intent"]
         try:
             if intent == "opt_out":                        # works in every state
-                self.tms.write(self.ndr, "opt-out", {})
-                self.state = "opted_out"
-                return self.say("opt_out")
+                return self.opt_out()
             if self.state in ("closed", "handoff"): return self.say("handoff")
             if intent == "abuse":
                 self.state = "handoff"
@@ -100,6 +99,15 @@ class Conversation:
         except TMSError:
             self.state = "handoff"                          # never claim success we can't prove
             return self.say("handoff")
+
+    def opt_out(self):
+        self.state = "opted_out"                            # honour STOP even if the TMS is down
+        try:
+            self.tms.write(self.ndr, "opt-out", {})
+        except TMSError:
+            self.opt_out_synced = False
+            self.timeline.append(("system", "opt-out not yet saved in TMS"))
+        return self.say("opt_out")
 
     def reattempt(self, parsed):
         self.day = parsed["day_offset"] if parsed["day_offset"] is not None else self.day
