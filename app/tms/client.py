@@ -52,6 +52,9 @@ class TMS:
             raise TMSError("no NDR for this AWB")
         return rows[0]
 
+    def shipment(self, awb):
+        return self._request("GET", f"/v1/shipments/{awb}")
+    
     def serviceable(self, pincode):
         try:
             return bool(self._request("GET", f"/v1/pincodes/{pincode}").get("serviceable"))

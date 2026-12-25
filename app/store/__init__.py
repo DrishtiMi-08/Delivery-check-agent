@@ -1,1 +1,1 @@
-from .memory import MemoryStore
+from .sqlite import SqliteStore

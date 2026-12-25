@@ -1,6 +1,6 @@
 """The conversation state machine: open -> confirm -> closed (or handoff)."""
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from ..brands import config_for
 from ..messages import MESSAGES
 from ..nlu import RuleUnderstander
@@ -25,10 +25,32 @@ class Conversation:
         self.today = today or (lambda: datetime.now(IST).date())
         pref = ndr["customer"].get("preferred_language")
         self.lang = pref if pref in MESSAGES else "en"
-        self.state, self.pending, self.slot, self.day = "open", None, None, None
+        self.state, self.pending, self.slot, self.date = "open", None, None, None
         self.draft = None      # address waiting for a valid pincode
         self.timeline = []
         self.opt_out_synced = True   # False if the TMS still has to be told about a STOP
+
+    SAVED = ("state", "lang", "pending", "slot", "draft", "opt_out_synced", "timeline")
+
+    def snapshot(self):
+        """Everything needed to continue this chat later, as plain JSON values."""
+        data = {name: getattr(self, name) for name in self.SAVED}
+        data["ndr"] = self.ndr
+        data["date"] = self.date.isoformat() if self.date else None
+        return data
+
+    @classmethod
+    def restore(cls, data, tms, **options):
+        conversation = cls(data["ndr"], tms, **options)
+        for name in cls.SAVED:
+            setattr(conversation, name, data[name])
+        conversation.date = date.fromisoformat(data["date"]) if data["date"] else None
+        return conversation
+
+    def write(self, action, payload):
+        """Writes to the TMS and records it in the timeline."""
+        self.tms.write(self.ndr, action, payload)
+        self.timeline.append(("system", f"saved in TMS: {action} {payload}"))
 
     def say(self, key, **kw):
         templates = MESSAGES[self.lang]
@@ -62,7 +84,7 @@ class Conversation:
         self.lang = self.nlu.language(text, self.lang)
         parsed = self.nlu.understand(text)
         pincode_match = re.search(r"(?<!\d)\d{6}(?!\d)", text)
-        is_short = len(text.split()) <= 4                  # e.g. "Sorry, 411021 hai"
+        is_short = len(text.split()) <= 4                     # e.g. "Sorry, 411021 hai"
         if self.draft and pincode_match and is_short:
             parsed = {"intent": "address", **self.draft, "pincode": pincode_match.group()}
         intent = parsed["intent"]
@@ -76,7 +98,10 @@ class Conversation:
             if intent == "wants_offer": return self.say("offer")
             if intent == "yes" and self.state == "confirm":
                 action, payload = self.pending
-                self.tms.write(self.ndr, action, payload)   # the only place outcomes are written
+                if action == "reattempt" and payload["date"] < self.today().isoformat():
+                    self.state, self.pending, self.date = "open", None, None
+                    return self.say("bad_date")             # confirmed too late, the day has passed
+                self.write(action, payload)                 # the only place outcomes are written
                 self.state = "closed"
                 return self.say("done", summary=self.summary())
             if intent == "no" and self.state == "confirm":
@@ -92,33 +117,37 @@ class Conversation:
             if intent == "rto": return self.propose("rto", {"reason": "customer declined"})
             if intent == "reattempt": return self.reattempt(parsed)
             if self.ndr["reason_code"] == "ADDRESS_ISSUE" and len(text.split(",")) >= 3:
-                body = self.nlu.address(text + ", 000000")   # full address, pincode missing or mistyped
+                body = self.nlu.address(text + ", 000000")           # full address, pincode missing or mistyped
                 self.draft = {"line1": body["line1"], "landmark": body["landmark"]}
                 return self.say("ADDRESS_ISSUE")
             return self.say("redirect")
         except TMSError:
             self.state = "handoff"                          # never claim success we can't prove
+            self.timeline.append(("system", "TMS call failed, passed to the ops team"))
             return self.say("handoff")
 
     def opt_out(self):
         self.state = "opted_out"                            # honour STOP even if the TMS is down
         try:
-            self.tms.write(self.ndr, "opt-out", {})
+            self.write("opt-out", {})
         except TMSError:
             self.opt_out_synced = False
             self.timeline.append(("system", "opt-out not yet saved in TMS"))
         return self.say("opt_out")
 
     def reattempt(self, parsed):
-        self.day = parsed["day_offset"] if parsed["day_offset"] is not None else self.day
+        today = self.today()
+        if parsed["day_offset"] is not None:
+            self.date = today + timedelta(days=parsed["day_offset"])
+        if parsed.get("weekday") is not None:               # "Monday" -> the next Monday
+            self.date = today + timedelta(days=(parsed["weekday"] - today.weekday()) % 7)
         self.slot = parsed["slot"] or self.slot
-        if parsed.get("weekday") is not None:               # "Monday" -> days from today
-            self.day = (parsed["weekday"] - self.today().weekday()) % 7
-        if self.day is None or self.slot is None:
-            return self.say(self.ndr["reason_code"]) if self.ndr["reason_code"] in (
-                "CUSTOMER_NOT_REACHABLE", "FUTURE_DELIVERY_REQUESTED") else self.say("bad_date")
-        date = self.today() + timedelta(days=self.day)
-        if date.weekday() == 6 or date > last_allowed_date(self.today()):
-            self.day = None
+        if self.date is None or self.slot is None:
+            reason = self.ndr["reason_code"]
+            asks_for_time = reason in ("CUSTOMER_NOT_REACHABLE", "FUTURE_DELIVERY_REQUESTED")
+            return self.say(reason if asks_for_time else "bad_date")
+        if self.date < today or self.date.weekday() == 6 or self.date > last_allowed_date(today):
+            self.date = None
             return self.say("bad_date")
-        return self.propose("reattempt", {"date": date.isoformat(), "slot": self.slot, "note": "confirmed on chat"})
+        return self.propose("reattempt", {"date": self.date.isoformat(), "slot": self.slot,
+                                          "note": "confirmed on chat"})

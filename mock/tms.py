@@ -17,6 +17,12 @@ def ndr(awb: str):
     if random.random() < FAIL: return flaky()
     return {"data": [ndrs[awb]] if awb in ndrs else [], "next_page": None}
 
+@app.get("/v1/shipments/{awb}")
+def shipment(awb: str):
+    if random.random() < FAIL: return flaky()
+    opted_out = any(w["awb"] == awb and w["action"] == "opt-out" for w in writes)
+    return {"awb": awb, "opted_out": opted_out}
+
 @app.get("/v1/pincodes/{pin}")
 def pincode(pin: str):
     if random.random() < FAIL: return flaky()
