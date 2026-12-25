@@ -12,3 +12,7 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan)
 app.include_router(eval_routes.router)
 app.include_router(timeline_routes.router)
+
+@app.api_route("/", methods=["GET", "HEAD"])
+def home():
+    return {"service": "Delivery check agent", "status": "running"}
