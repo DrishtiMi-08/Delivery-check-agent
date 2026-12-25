@@ -42,5 +42,5 @@ Sundays don't count towards the 3-day re-attempt window.
 ## AI usage log
 - 24 Dec: Claude generated the initial code, structure, tests and this README
 
--Working Test Case
+-Tested against the real TMS sandbox on 25 Dec: a full re-attempt chat, and a repeated request booked only once.
 <img width="1591" height="305" alt="image" src="https://github.com/user-attachments/assets/ef6ffe14-31fe-40c3-b6a5-ded63dcaa939" />
