@@ -41,3 +41,6 @@ Sundays don't count towards the 3-day re-attempt window.
 
 ## AI usage log
 - 24 Dec: Claude generated the initial code, structure, tests and this README
+
+-Working Test Case
+![alt text](image.png)
