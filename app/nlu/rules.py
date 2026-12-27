@@ -9,7 +9,7 @@ def language(text, previous="en"):
     if re.search(r"[\u0900-\u097F]", text): return "hi"
     if re.search(r"\b(haan|nahi|nahin|hai|kar|karo|do|kal|parso|bhej|kya|mera|maine|theek|sahi)\b", text.lower()):
         return "hinglish"
-    if text.strip().upper() == "STOP": return previous
+    if text.lower().strip(" .!") in ("stop", "yes", "no", "ok"): return previous
     return "en"
 
 def slot(text):
