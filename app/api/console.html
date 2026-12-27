@@ -10,7 +10,13 @@ button,input,select{font:inherit;padding:5px 10px;border:1px solid #aaa;border-r
 button{cursor:pointer;background:#f3f3f3}button:hover{background:#e8e8e8}button:disabled{opacity:.5;cursor:default}
 a{color:#0b57a4}
 #error{color:#a40000;padding:0 20px}
-#login{max-width:320px;margin:80px auto}#login input,#login button{width:100%;margin-top:8px}
+#login{width:min(380px,92vw);margin:9vh auto;border:1px solid #ccc;border-top:4px solid #0b57a4;border-radius:4px;padding:28px}
+#login h2{margin:0;font-size:20px}#login p{margin:4px 0 18px;color:#666}
+#login label{display:block;font-weight:600;margin-bottom:5px}#login input#token{width:100%;padding:9px 11px}
+#login .show{display:flex;gap:7px;align-items:center;font-weight:400;margin:10px 0 16px}
+#login button{width:100%;padding:10px;background:#0b57a4;border-color:#0b57a4;color:#fff;font-weight:600}
+#login small{display:block;margin-top:14px;color:#666;text-align:center}
+#error{text-align:center}
 #summary{display:flex;flex-wrap:wrap;gap:28px;padding:10px 20px;border-bottom:1px solid #ddd}#summary b{margin-left:6px}
 nav{display:flex;gap:22px;padding:0 20px;border-bottom:1px solid #ccc}
 nav button{border:0;background:none;border-radius:0;padding:10px 0;border-bottom:3px solid transparent}
@@ -30,7 +36,11 @@ form.reply{display:flex;gap:8px;margin-top:10px}form.reply input{flex:1;min-widt
 </style>
 
 <header><b>Delivery Records</b><button id="out" hidden>Sign out</button></header>
-<form id="login"><b>Sign in</b><input id="token" type="password" placeholder="Password" required><button>Sign in</button></form>
+<form id="login"><h2>Ops team sign in</h2><p>Failed delivery follow-up records</p>
+<label for="token">Password</label><input id="token" type="password" autocomplete="current-password" required>
+<label class="show"><input type="checkbox" onchange="token_box.type=this.checked?'text':'password'"> Show password</label>
+<button>Sign in</button><small>For ops staff only. Customers use the link sent to them.</small></form>
+<script>const token_box = document.getElementById("token");</script>
 <p id="error"></p>
 
 <div id="app" hidden>
