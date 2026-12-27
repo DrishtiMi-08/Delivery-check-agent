@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delivery chat</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,"Segoe UI",sans-serif;background:#d6d3cd;display:flex;justify-content:center;height:100vh;height:100dvh}
+.phone{width:100%;max-width:440px;display:flex;flex-direction:column;background:#efeae2}
+header{background:#0f766e;color:#fff;padding:14px 16px}header b{display:block;font-size:17px}header small{opacity:.8}
+#log{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:7px}
+.m{max-width:82%;padding:8px 12px;border-radius:12px;white-space:pre-wrap;box-shadow:0 1px 1px #0002}
+.agent{background:#fff;align-self:flex-start}.customer{background:#d9fdd3;align-self:flex-end}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:6px 10px}
+.chips button{font:13px system-ui;white-space:nowrap;border:1px solid #cbd5d1;background:#fff;border-radius:99px;padding:5px 11px}
+form{display:flex;gap:8px;padding:10px;background:#f0f2f5}
+input{flex:1;min-width:0;font:inherit;border:0;border-radius:99px;padding:11px 16px}
+form button{font:inherit;border:0;border-radius:99px;background:#0f766e;color:#fff;padding:0 18px}
+button:disabled{opacity:.5}
+</style>
+<div class="phone">
+<header><b id="brand">Delivery chat</b><small>About your delivery</small></header>
+<div id="log"></div>
+<div class="chips" id="chips"></div>
+<form id="form"><input id="text" placeholder="Type a message" autocomplete="off"><button>Send</button></form>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const url = "/api/chat/" + location.pathname.split("/").pop();
+let count = -1, busy = false;
+async function load() {
+  const r = await fetch(url);
+  if (!r.ok) { $("brand").textContent = "This chat is no longer available"; return; }
+  const data = await r.json();
+  if (data.messages.length === count) return;
+  count = data.messages.length; $("brand").textContent = data.brand;
+  $("log").replaceChildren(...data.messages.map(m => {
+    const d = document.createElement("div"); d.className = "m " + m.who; d.textContent = m.text; return d; }));
+  $("log").scrollTop = $("log").scrollHeight;
+}
+async function send(text) {
+  if (busy || !text.trim()) return false;
+  busy = true; $("form").querySelector("button").disabled = true;
+  let ok = false;
+  try {
+    ok = (await fetch(url + "/messages", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text})})).ok;
+    await load();
+  } catch (e) {}
+  busy = false; $("form").querySelector("button").disabled = false;
+  if (!ok) alert("Message not sent. Please try again.");
+  return ok;
+}
+$("form").onsubmit = async e => { e.preventDefault(); if (await send($("text").value)) $("text").value = ""; };
+["tomorrow evening", "kal shaam ko bhej do", "cancel the order", "yes", "no", "STOP"].forEach(text => {
+  const b = document.createElement("button"); b.textContent = text; b.onclick = () => send(text); $("chips").append(b); });
+load(); setInterval(load, 4000);
+</script>

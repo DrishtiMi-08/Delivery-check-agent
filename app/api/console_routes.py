@@ -45,7 +45,8 @@ def describe(conversation_id, data):
     if saved and events:
         minutes = (datetime.fromisoformat(saved) - datetime.fromisoformat(events[0][0])).total_seconds() / 60
     return {"id": conversation_id, "awb": data["ndr"]["awb"], "brand": data["ndr"]["brand"],
-            "reason": data["ndr"]["reason_code"], "state": data["state"], "outcome": action, "minutes": minutes}
+            "reason": data["ndr"]["reason_code"], "city": data["ndr"]["address"].get("city"),
+            "amount": data["ndr"]["cod_amount"], "started": events[0][0] if events else None, "state": data["state"], "outcome": action, "minutes": minutes}
 
 @router.get("/chats")
 def chats():

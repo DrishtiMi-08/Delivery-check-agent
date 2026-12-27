@@ -1,83 +1,166 @@
 <!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Delivery rescue console</title>
+<title>Delivery Records</title>
 <style>
-body{font-family:system-ui,sans-serif;margin:16px;background:#f4f5f7;color:#111}
-section{background:#fff;border-radius:8px;padding:12px;margin-bottom:12px}
-table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}
-tr.row{cursor:pointer}input,select,button{padding:7px;margin:2px}
-#log{max-height:340px;overflow:auto;background:#e8ded5;padding:8px}
-.m{padding:8px;border-radius:8px;margin:5px 0;max-width:80%;width:fit-content;white-space:pre-wrap}
-.agent{background:#fff}.customer{background:#d9fdd3;margin-left:auto}.system{background:#eee;font-size:12px}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:14px/1.5 "Segoe UI",Arial,sans-serif;color:#222;background:#fff}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 20px;border-bottom:1px solid #ccc;background:#f7f7f7}
+header b{font-size:16px}
+button,input,select{font:inherit;padding:5px 10px;border:1px solid #aaa;border-radius:3px;background:#fff;color:#222}
+button{cursor:pointer;background:#f3f3f3}button:hover{background:#e8e8e8}button:disabled{opacity:.5;cursor:default}
+a{color:#0b57a4}
+#error{color:#a40000;padding:0 20px}
+#login{max-width:320px;margin:80px auto}#login input,#login button{width:100%;margin-top:8px}
+#summary{display:flex;flex-wrap:wrap;gap:28px;padding:10px 20px;border-bottom:1px solid #ddd}#summary b{margin-left:6px}
+nav{display:flex;gap:22px;padding:0 20px;border-bottom:1px solid #ccc}
+nav button{border:0;background:none;border-radius:0;padding:10px 0;border-bottom:3px solid transparent}
+nav button.on{border-color:#0b57a4;font-weight:600}
+.layout{display:flex;align-items:flex-start;gap:20px;padding:14px 20px}
+.records{flex:1;min-width:0;overflow-x:auto}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #ddd;padding:6px 9px;text-align:left;vertical-align:top}
+th{background:#f3f3f3;font-weight:600;white-space:nowrap}tbody tr:nth-child(even){background:#fafafa}tr.on{background:#e8f1fb!important}
+#record{width:440px;flex:none;border:1px solid #ccc;padding:14px;position:sticky;top:10px}
+#record h3{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+#facts th{width:130px}#history{max-height:300px;overflow:auto;margin-top:6px}#history td:first-child{white-space:nowrap}
+h4{margin:14px 0 0;font-size:14px}
+form.reply{display:flex;gap:8px;margin-top:10px}form.reply input{flex:1;min-width:0}
+@media(max-width:1000px){.layout{flex-direction:column}#record{width:100%;position:static}.records{width:100%}}
 </style>
-<h2>Delivery rescue console</h2>
-<section><input id="token" type="password" placeholder="Console token"><button id="signin">Sign in</button>
-<span id="error" style="color:#b00"></span></section>
-<section id="metrics">Sign in to see metrics.</section>
-<section><b>Failed deliveries</b><br><button id="prev">Previous</button><button id="next">Next</button>
-<span id="pageno"></span><table id="ndrs"></table>
-<input id="awb" placeholder="AWB"><button id="start">Start chat</button></section>
-<section><b>Chats</b> <select id="filter"><option value="">All states</option><option>open</option>
-<option>confirm</option><option>closed</option><option>handoff</option><option>human</option>
-<option>opted_out</option></select><table id="chats"></table></section>
-<section><b id="title">No chat selected</b> <button id="take">Take over</button><div id="log"></div>
-<input id="customer" placeholder="Reply as the customer" size="40"><button id="sendc">Send as customer</button><br>
-<input id="person" placeholder="Reply as ops (after take over)" size="40"><button id="sendp">Send as ops</button></section>
+
+<header><b>Delivery Records</b><button id="out" hidden>Sign out</button></header>
+<form id="login"><b>Sign in</b><input id="token" type="password" placeholder="Password" required><button>Sign in</button></form>
+<p id="error"></p>
+
+<div id="app" hidden>
+<div id="summary"><span>Customers contacted<b id="m1"></b></span><span>Resolved<b id="m2"></b></span>
+<span>Rescued<b id="m3"></b></span><span>Median time to resolve<b id="m4"></b></span><span>Needs attention<b id="m5"></b></span></div>
+<nav><button id="tabF" class="on">Failed deliveries</button><button id="tabC">Contact records</button></nav>
+<div class="layout">
+<div class="records">
+  <div id="failed">
+    <div class="tools"><input id="awb" placeholder="AWB number"><button id="start">Start chat</button>
+      <span style="flex:1"></span><button id="prev">Previous</button><span id="pageno"></span><button id="next">Next</button></div>
+    <table><thead><tr><th>AWB</th><th>Brand</th><th>City</th><th>Reason</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody id="ndrs"></tbody></table>
+  </div>
+  <div id="contacted" hidden>
+    <div class="tools"><input id="search" placeholder="Search AWB, brand or city">
+      <select id="filter"><option value="">All statuses</option></select><button id="csv">Download CSV</button></div>
+    <table><thead><tr><th>Started</th><th>AWB</th><th>Brand</th><th>Reason</th><th>Status</th><th>Outcome</th><th>Action</th></tr></thead><tbody id="chats"></tbody></table>
+  </div>
+</div>
+<div id="record" hidden>
+  <h3><span id="title"></span><button id="close">Close</button></h3>
+  <table id="facts"></table>
+  <h4>History</h4>
+  <div id="history"><table><tbody id="events"></tbody></table></div>
+  <p><button id="take">Take over</button> &nbsp; <a id="link" target="_blank">Open customer's chat page (demo)</a></p>
+  <form class="reply" id="reply" hidden><input id="person" placeholder="Message to the customer"><button>Send</button></form>
+</div>
+</div>
+</div>
+
 <script>
 const $ = id => document.getElementById(id);
-let page = 1, current = null, signedIn = false;
+const STATUS = {open:"Waiting for reply", confirm:"Waiting for confirmation", closed:"Closed", handoff:"Needs attention", human:"With ops team", opted_out:"Opted out"};
+const OUTCOME = {reattempt:"New delivery slot", address:"Address updated", "payment-mode":"Changed to prepaid", rto:"Return to seller"};
+const WHO = {agent:"Sent", customer:"Customer", system:"System"};
+const words = s => (s || "").toLowerCase().replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+const when = at => at ? new Date(at).toLocaleString([], {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"}) : "";
+let token = "", page = 1, ndrs = [], chats = [], current = null;
+try { token = sessionStorage.getItem("token") || ""; } catch (e) {}
+
 async function api(path, body) {
-  const r = await fetch(path, {method: body === undefined ? "GET" : "POST",
-    headers: {"X-Console-Token": $("token").value, "Content-Type": "application/json"},
-    body: body === undefined ? undefined : JSON.stringify(body)});
+  const r = await fetch("/api/console/" + path, {method: body ? "POST" : "GET",
+    headers: {"X-Console-Token": token, "Content-Type": "application/json"}, body: body && JSON.stringify(body)});
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.detail || r.status);
+  if (!r.ok) throw new Error(r.status === 401 ? "Wrong password" : data.detail || "Request failed (" + r.status + ")");
   return data;
 }
-const run = f => async () => { $("error").textContent = ""; try { await f(); } catch (e) { $("error").textContent = e.message; } };
-function row(table, cells, click, head) {
-  const tr = table.insertRow();
-  cells.forEach(c => { const td = document.createElement(head ? "th" : "td"); td.textContent = c ?? ""; tr.appendChild(td); });
-  if (click) { tr.className = "row"; tr.onclick = run(click); }
+async function run(task, button) {
+  $("error").textContent = ""; if (button) button.disabled = true;
+  try { await task(); } catch (e) { $("error").textContent = e.message; }
+  if (button) button.disabled = false;
 }
-async function loadNdrs() {
-  const list = await api("/api/console/ndrs?page=" + page);
-  const t = $("ndrs"); t.innerHTML = ""; $("pageno").textContent = "Page " + page;
-  row(t, ["AWB", "Brand", "Reason", "City"], null, true);
-  list.data.forEach(n => row(t, [n.awb, n.brand, n.reason_code, n.address.city], async () => { $("awb").value = n.awb; }));
+function row(cells, id, label, action) {
+  const tr = document.createElement("tr");
+  cells.forEach(c => { const td = document.createElement("td"); td.textContent = c ?? ""; tr.append(td); });
+  if (label) {
+    const b = document.createElement("button"); b.textContent = label; b.onclick = () => run(action, b);
+    const td = document.createElement("td"); td.append(b); tr.append(td);
+  }
+  if (id && id === current) tr.className = "on";
+  return tr;
 }
-async function loadChats() {
-  const data = await api("/api/console/chats"), m = data.metrics, t = $("chats");
-  $("metrics").textContent = `Contacted: ${m.contacted} | Resolved: ${m.resolved} | Rescued: ${m.rescued_percent}% | Median minutes to resolve: ${m.median_minutes_to_resolve ?? "-"}`;
-  t.innerHTML = ""; row(t, ["AWB", "Brand", "Reason", "State", "Outcome"], null, true);
-  data.chats.filter(c => !$("filter").value || c.state === $("filter").value)
-    .forEach(c => row(t, [c.awb, c.brand, c.reason, c.state, c.outcome], () => open_(c.id, c.awb)));
+function draw() {
+  $("pageno").textContent = "Page " + page;
+  $("ndrs").replaceChildren(...ndrs.map(n => {
+    const c = chats.find(x => x.awb === n.awb);
+    return row([n.awb, n.brand, n.address.city, words(n.reason_code), "Rs " + n.cod_amount, c ? STATUS[c.state] : "Not contacted"],
+      c?.id, c ? "View" : "Start chat", () => c ? show(c.id) : start(n.awb));
+  }));
+  const q = $("search").value.toLowerCase();
+  const rows = chats.filter(c => (!$("filter").value || c.state === $("filter").value)
+    && `${c.awb} ${c.brand} ${c.city}`.toLowerCase().includes(q));
+  $("chats").replaceChildren(...rows.map(c =>
+    row([when(c.started), c.awb, c.brand, words(c.reason), STATUS[c.state], OUTCOME[c.outcome] || "-"], c.id, "View", () => show(c.id))));
 }
-async function open_(id, awb) {
-  current = {id, awb}; await showChat();
+async function refresh() {
+  const data = await api("chats"), m = data.metrics;
+  chats = data.chats;
+  $("m1").textContent = m.contacted; $("m2").textContent = m.resolved; $("m3").textContent = m.rescued_percent + "%";
+  $("m4").textContent = m.median_minutes_to_resolve === null ? "-" : m.median_minutes_to_resolve + " min";
+  $("m5").textContent = chats.filter(c => c.state === "handoff").length;
+  draw(); if (current) await showRecord();
 }
-async function showChat() {
-  if (!current) return;
-  const data = await api("/api/console/chats/" + current.id), log = $("log");
-  $("title").textContent = `${current.awb} (${data.state})`;
-  log.innerHTML = "";
-  data.events.forEach(e => { const d = document.createElement("div"); d.className = "m " + e.who; d.textContent = e.text; log.appendChild(d); });
-  log.scrollTop = log.scrollHeight;
+async function loadNdrs() { ndrs = (await api("ndrs?page=" + page)).data; draw(); }
+async function start(awb) { const chat = await api("chats", {awb}); current = chat.conversation_id; await refresh(); }
+async function show(id) { current = id; draw(); await showRecord(); }
+async function showRecord() {
+  const c = chats.find(x => x.id === current); if (!c) return;
+  const data = await api("chats/" + current);
+  $("record").hidden = false; $("title").textContent = "Shipment " + c.awb;
+  $("facts").replaceChildren(...[["Brand", c.brand], ["City", c.city], ["Amount", "Rs " + c.amount], ["Failure reason", words(c.reason)],
+    ["Status", STATUS[data.state]], ["Outcome", OUTCOME[c.outcome] || "-"]].map(([name, value]) => {
+      const tr = row([value]), th = document.createElement("th"); th.textContent = name; tr.prepend(th); return tr; }));
+  $("events").replaceChildren(...data.events.map(e => row([when(e.at), WHO[e.who], e.text])));
+  $("link").href = "/chat/" + current;
+  $("take").hidden = data.state === "human" || data.state === "opted_out";
+  $("reply").hidden = data.state !== "human";
 }
-async function send(input, path) {
-  if (!current || !$(input).value.trim()) return;
-  await api(`/api/console/chats/${current.id}/${path}`, {text: $(input).value});
-  $(input).value = ""; await showChat(); await loadChats();
+function tab(failed) {
+  $("failed").hidden = !failed; $("contacted").hidden = failed;
+  $("tabF").classList.toggle("on", failed); $("tabC").classList.toggle("on", !failed);
 }
-$("signin").onclick = run(async () => { await loadChats(); signedIn = true; await loadNdrs(); });
-$("prev").onclick = run(async () => { if (page > 1) { page--; await loadNdrs(); } });
-$("next").onclick = run(async () => { page++; await loadNdrs(); });
-$("start").onclick = run(async () => { const awb = $("awb").value.trim();
-  const c = await api("/api/console/chats", {awb}); await open_(c.conversation_id, awb); await loadChats(); });
-$("take").onclick = run(async () => { if (!current) return;
-  await api(`/api/console/chats/${current.id}/takeover`, {}); await showChat(); await loadChats(); });
-$("sendc").onclick = run(() => send("customer", "customer"));
-$("sendp").onclick = run(() => send("person", "agent"));
-$("filter").onchange = run(loadChats);
-setInterval(run(async () => { if (signedIn) { await loadChats(); await showChat(); } }), 10000);
+function download() {
+  const cell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [["Started", "AWB", "Brand", "City", "Amount", "Reason", "Status", "Outcome"],
+    ...chats.map(c => [c.started, c.awb, c.brand, c.city, c.amount, words(c.reason), STATUS[c.state], OUTCOME[c.outcome] || ""])];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.map(l => l.map(cell).join(",")).join("\n")], {type: "text/csv"}));
+  a.download = "contact-records.csv"; a.click();
+}
+for (const [value, label] of Object.entries(STATUS)) $("filter").add(new Option(label, value));
+async function enter() {
+  await refresh();
+  try { sessionStorage.setItem("token", token); } catch (e) {}
+  $("login").hidden = true; $("app").hidden = false; $("out").hidden = false;
+  await loadNdrs();
+}
+$("login").onsubmit = e => { e.preventDefault(); token = $("token").value; run(enter, e.submitter); };
+$("out").onclick = () => { try { sessionStorage.clear(); } catch (e) {} location.reload(); };
+$("tabF").onclick = () => tab(true); $("tabC").onclick = () => tab(false);
+$("prev").onclick = () => run(async () => { if (page > 1) { page--; await loadNdrs(); } });
+$("next").onclick = () => run(async () => { page++; await loadNdrs(); });
+$("start").onclick = () => run(async () => {
+  const awb = $("awb").value.trim(); if (!awb) throw new Error("Enter an AWB number"); await start(awb); }, $("start"));
+$("close").onclick = () => { current = null; $("record").hidden = true; draw(); };
+$("take").onclick = () => run(async () => { await api(`chats/${current}/takeover`, {}); await refresh(); }, $("take"));
+$("reply").onsubmit = e => { e.preventDefault(); run(async () => {
+  const text = $("person").value.trim(); if (!text) return;
+  await api(`chats/${current}/agent`, {text}); $("person").value = ""; await showRecord(); }, e.submitter); };
+$("search").oninput = draw; $("filter").onchange = draw; $("csv").onclick = download;
+setInterval(() => { if (!$("app").hidden) run(refresh); }, 10000);
+if (token) run(enter);
 </script>

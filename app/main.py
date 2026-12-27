@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from . import jobs
-from .api import console_routes, eval_routes, timeline_routes
+from .api import chat_routes, console_routes, eval_routes, timeline_routes
 
 @asynccontextmanager
 async def lifespan(app):
@@ -13,6 +13,7 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan)
 app.include_router(eval_routes.router)
 app.include_router(timeline_routes.router)
+app.include_router(chat_routes.router)
 app.include_router(console_routes.page)
 app.include_router(console_routes.router)
 
