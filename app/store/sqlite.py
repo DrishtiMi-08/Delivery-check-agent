@@ -46,8 +46,15 @@ class SqliteStore:
         return (rows[0][0], json.loads(rows[0][1])) if rows else None
 
     def active_chat(self, ndr_id):
-        rows = self._run("SELECT id FROM conversations WHERE ndr_id=? AND state IN ('open','confirm')", (ndr_id,))
+        rows = self._run("SELECT id FROM conversations WHERE ndr_id=? AND state IN ('open','confirm','human')", (ndr_id,))
         return rows[0][0] if rows else None
+
+    def all_chats(self):
+        rows = self._run("SELECT id, api_key, data FROM conversations ORDER BY rowid DESC")
+        return [(cid, key, json.loads(data)) for cid, key, data in rows]
+
+    def events(self, conversation_id):
+        return self._run("SELECT at, who, text FROM events WHERE conversation_id=? ORDER BY id", (conversation_id,))
 
     def timeline(self, awb):
         rows = self._run("SELECT at, who, text FROM events WHERE awb=? ORDER BY id", (awb,))

@@ -91,6 +91,7 @@ class Conversation:
         try:
             if intent == "opt_out":                        # works in every state
                 return self.opt_out()
+            if self.state == "human": return []             # a person is replying now
             if self.state in ("closed", "handoff"): return self.say("handoff")
             if intent == "abuse":
                 self.state = "handoff"

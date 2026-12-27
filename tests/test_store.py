@@ -38,10 +38,10 @@ def send(api, conversation_id, text):
 def test_chat_continues_after_restart(setup, monkeypatch):
     api, tms, path = setup
     chat = start(api).json()["conversation_id"]
-    send(api, chat, "deliver today evening")
+    send(api, chat, "cancel the order")
     monkeypatch.setattr(services, "store", SqliteStore(path))       # same file, new object
     send(api, chat, "yes")
-    assert tms.writes == ["reattempt"]
+    assert tms.writes == ["rto"]
     assert any("saved in TMS" in event["text"] for event in services.store.timeline("A1"))
 
 def test_one_live_chat_per_delivery(setup):

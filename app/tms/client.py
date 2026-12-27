@@ -52,6 +52,9 @@ class TMS:
             raise TMSError("no NDR for this AWB")
         return rows[0]
 
+    def list_ndrs(self, page=1, per_page=10):
+        return self._request("GET", "/v1/ndr", params={"status": "open", "page": page, "per_page": per_page})
+
     def shipment(self, awb):
         return self._request("GET", f"/v1/shipments/{awb}")
     
