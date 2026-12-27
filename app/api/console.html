@@ -36,11 +36,29 @@ form.reply{display:flex;gap:8px;margin-top:10px}form.reply input{flex:1;min-widt
 </style>
 
 <style>#awb,#start{display:none}</style>
+<style>
+body{background:#eef1f4;color:#1d2733}
+header{background:#14314f;color:#fff;border:0;padding:13px 24px}header b{font-size:17px}
+#summary{gap:12px;padding:16px 20px;border:0}
+#summary span{flex:1;min-width:150px;background:#fff;border:1px solid #d5dbe1;border-left:4px solid #14314f;border-radius:4px;padding:10px 14px;color:#5b6775}
+#summary b{display:block;margin:0;font-size:24px;color:#1d2733}
+nav{margin:0 20px;padding:0}
+.layout{padding:14px 20px 24px}
+.records,#record{background:#fff;border:1px solid #d5dbe1;border-radius:4px;padding:14px}
+th{background:#f1f4f7}th,td{border-color:#e1e6eb}td{vertical-align:middle}th,td{padding:8px 11px}
+#start,#reply button{background:#14314f;border-color:#14314f;color:#fff}
+.tag{display:inline-block;padding:1px 9px;border-radius:3px;background:#eceff2;font-size:13px;white-space:nowrap}
+.tag.closed{background:#dff3e4;color:#17622f}.tag.waiting{background:#e3eefb;color:#0b4a8f}
+.tag.needs,.tag.with{background:#fdf0d5;color:#8a5300}.tag.opted{background:#fbe3e3;color:#8f1d1d}
+#login{background:#fff;box-shadow:0 6px 24px #0001}
+</style>
+
 <header><b>Delivery Records</b><button id="out" hidden>Sign out</button></header>
 <form id="login"><h2>Ops team sign in</h2><p>Failed delivery follow-up records</p>
+<label for="user">Username</label><input id="user" autocomplete="username" required style="width:100%;padding:9px 11px;margin-bottom:12px">
 <label for="token">Password</label><input id="token" type="password" autocomplete="current-password" required>
 <label class="show"><input type="checkbox" onchange="token_box.type=this.checked?'text':'password'"> Show password</label>
-<button>Sign in</button><small>For ops staff only. Customers use the link sent to them.</small></form>
+<button>Sign in</button><small>For ops staff only. Customer? <a href="/customer">Sign in here</a>.</small></form>
 <script>const token_box = document.getElementById("token");</script>
 <p id="error"></p>
 
@@ -66,7 +84,7 @@ form.reply{display:flex;gap:8px;margin-top:10px}form.reply input{flex:1;min-widt
   <table id="facts"></table>
   <h4>History</h4>
   <div id="history"><table><tbody id="events"></tbody></table></div>
-  <p><button id="take">Take over</button> &nbsp; <a id="link" target="_blank">Open customer's chat page (demo)</a></p>
+  <p><button id="take">Take over</button> &nbsp; <a id="link" target="_blank">Preview what the customer sees (demo)</a></p>
   <form class="reply" id="reply" hidden><input id="person" placeholder="Message to the customer"><button>Send</button></form>
 </div>
 </div>
@@ -79,14 +97,14 @@ const OUTCOME = {reattempt:"New delivery slot", address:"Address updated", "paym
 const WHO = {agent:"Sent", customer:"Customer", system:"System"};
 const words = s => (s || "").toLowerCase().replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 const when = at => at ? new Date(at).toLocaleString([], {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"}) : "";
-let token = "", page = 1, ndrs = [], chats = [], current = null;
-try { token = sessionStorage.getItem("token") || ""; } catch (e) {}
+let user = "", token = "", page = 1, ndrs = [], chats = [], current = null;
+try { token = sessionStorage.getItem("token") || ""; user = sessionStorage.getItem("user") || ""; } catch (e) {}
 
 async function api(path, body) {
   const r = await fetch("/api/console/" + path, {method: body ? "POST" : "GET",
-    headers: {"X-Console-Token": token, "Content-Type": "application/json"}, body: body && JSON.stringify(body)});
+    headers: {"X-Console-User": user, "X-Console-Token": token, "Content-Type": "application/json"}, body: body && JSON.stringify(body)});
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(r.status === 401 ? "Wrong password" : data.detail || "Request failed (" + r.status + ")");
+  if (!r.ok) throw new Error(r.status === 401 ? "Wrong username or password" : data.detail || "Request failed (" + r.status + ")");
   return data;
 }
 async function run(task, button) {
@@ -96,7 +114,10 @@ async function run(task, button) {
 }
 function row(cells, id, label, action) {
   const tr = document.createElement("tr");
-  cells.forEach(c => { const td = document.createElement("td"); td.textContent = c ?? ""; tr.append(td); });
+  cells.forEach(c => { const td = document.createElement("td"); td.textContent = c ?? ""; tr.append(td);
+    if (c === "Not contacted" || Object.values(STATUS).includes(c)) {
+      const tag = document.createElement("span"); tag.className = "tag " + c.split(" ")[0].toLowerCase();
+      tag.textContent = c; td.replaceChildren(tag); } });
   if (label) {
     const b = document.createElement("button"); b.textContent = label; b.onclick = () => run(action, b);
     const td = document.createElement("td"); td.append(b); tr.append(td);
@@ -136,6 +157,7 @@ async function showRecord() {
     ["Status", STATUS[data.state]], ["Outcome", OUTCOME[c.outcome] || "-"]].map(([name, value]) => {
       const tr = row([value]), th = document.createElement("th"); th.textContent = name; tr.prepend(th); return tr; }));
   $("events").replaceChildren(...data.events.map(e => row([when(e.at), WHO[e.who], e.text])));
+  $("history").scrollTop = $("history").scrollHeight;              // show the newest message
   $("link").href = "/chat/" + current;
   $("take").hidden = data.state === "human" || data.state === "opted_out";
   $("reply").hidden = data.state !== "human";
@@ -155,11 +177,11 @@ function download() {
 for (const [value, label] of Object.entries(STATUS)) $("filter").add(new Option(label, value));
 async function enter() {
   await refresh();
-  try { sessionStorage.setItem("token", token); } catch (e) {}
+  try { sessionStorage.setItem("token", token); sessionStorage.setItem("user", user); } catch (e) {}
   $("login").hidden = true; $("app").hidden = false; $("out").hidden = false;
   await loadNdrs();
 }
-$("login").onsubmit = e => { e.preventDefault(); token = $("token").value; run(enter, e.submitter); };
+$("login").onsubmit = e => { e.preventDefault(); token = $("token").value; user = $("user").value.trim(); run(enter, e.submitter); };
 $("out").onclick = () => { try { sessionStorage.clear(); } catch (e) {} location.reload(); };
 $("tabF").onclick = () => tab(true); $("tabC").onclick = () => tab(false);
 $("prev").onclick = () => run(async () => { if (page > 1) { page--; await loadNdrs(); } });
@@ -167,11 +189,11 @@ $("next").onclick = () => run(async () => { page++; await loadNdrs(); });
 $("start").onclick = () => run(async () => {
   const awb = $("awb").value.trim(); if (!awb) throw new Error("Enter an AWB number"); await start(awb); }, $("start"));
 $("close").onclick = () => { current = null; $("record").hidden = true; draw(); };
-$("take").onclick = () => run(async () => { await api(`chats/${current}/takeover`, {}); await refresh(); }, $("take"));
+$("take").onclick = () => run(async () => { await api(`chats/${current}/takeover`, {}); await refresh(); $("person").focus(); }, $("take"));
 $("reply").onsubmit = e => { e.preventDefault(); run(async () => {
   const text = $("person").value.trim(); if (!text) return;
   await api(`chats/${current}/agent`, {text}); $("person").value = ""; await showRecord(); }, e.submitter); };
 $("search").oninput = draw; $("filter").onchange = draw; $("csv").onclick = download;
-setInterval(() => { if (!$("app").hidden) run(refresh); }, 10000);
+setInterval(() => { if (!$("app").hidden) run(refresh); }, 4000);
 if (token) run(enter);
 </script>

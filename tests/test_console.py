@@ -6,7 +6,7 @@ def test_console_takeover_and_metrics(setup, monkeypatch):
     api, tms, _ = setup
     monkeypatch.setenv("CONSOLE_TOKEN", "t")
     monkeypatch.setenv("TMS_API_KEY", "k")
-    head = {"X-Console-Token": "t"}
+    head = {"X-Console-Token": "t", "X-Console-User": "ops"}
     assert api.get("/api/console/chats").status_code == 401
     chat = api.post("/api/console/chats", json={"awb": "A1"}, headers=head).json()["conversation_id"]
     api.post(f"/api/console/chats/{chat}/takeover", json={}, headers=head)

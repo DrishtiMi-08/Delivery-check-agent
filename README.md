@@ -5,15 +5,18 @@ A chat agent that follows up on failed cash-on-delivery orders, agrees a fix wit
 **Live:** https://delivery-check-agent.onrender.com (free hosting, so the first load can take about a minute)
 
 ## Test login
-Open `/console` and enter this password:
+Open `/console` and enter username `ops` and this password:
 
     PUT-YOUR-CONSOLE-PASSWORD-HERE
 
 It is a demo password for synthetic sandbox data only. Customers do not log in: each conversation has its own private link.
 
+## Customer login
+Open `/customer`. Enter the AWB of an order the agent has contacted, and the password `demo1234`. This is a demo sign-in: a real launch would send the customer a private link or a one-time code.
+
 ## Try it
 1. Sign in at `/console`. The agent reads failed deliveries and sends the first message by itself (up to 5 a minute, 20 in total for this demo). The console is for supervising.
-2. Press **Open customer's chat page** and reply as the customer: `tomorrow evening`, then `yes`.
+2. Press **Preview what the customer sees** and reply as the customer: `tomorrow evening`, then `yes`.
 3. Back in the console, check the status, outcome and history.
 4. Open another chat and press **Take over** to reply as the ops team.
 5. Open **Contact records** to search, filter or download the records as CSV.

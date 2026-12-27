@@ -2,7 +2,7 @@
 import os, statistics
 from datetime import datetime
 from pathlib import Path
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from .. import services
@@ -11,7 +11,11 @@ from . import eval_routes
 from .timeline_routes import check_token
 
 page = APIRouter()
-router = APIRouter(prefix="/api/console", dependencies=[Depends(check_token)])
+def check_user(x_console_user: str = Header("")):
+    if x_console_user != os.getenv("CONSOLE_USER", "ops"):
+        raise HTTPException(401)
+
+router = APIRouter(prefix="/api/console", dependencies=[Depends(check_token), Depends(check_user)])
 
 class NewChat(BaseModel):
     awb: str
@@ -60,6 +64,13 @@ def chats():
         "rescued_percent": round(100 * len(rescued) / len(rows)) if rows else 0,
         "median_minutes_to_resolve": round(statistics.median(times), 1) if times else None}}
 
+TAKEOVER = {
+    "en": "A member of our team is replying to you now.",
+    "hi": "अब हमारी टीम का एक सदस्य आपको जवाब दे रहा है।",
+    "hinglish": "Ab hamari team ka ek member aapko reply kar raha hai.",
+    "ta": "இப்போது எங்கள் குழுவின் ஒருவர் உங்களுக்கு பதிலளிக்கிறார்.",
+}
+
 def change(conversation_id, edit):
     """Loads a chat, applies the edit and saves it, one request at a time."""
     with services.locks[conversation_id]:
@@ -89,7 +100,7 @@ def takeover(conversation_id: str):
         if data["state"] == "opted_out":
             raise HTTPException(409, "customer has opted out")
         data["state"] = "human"
-        data["timeline"].append(["system", "a person took over the chat"])
+        data["timeline"] += [["system", "a person took over the chat"], ["agent", TAKEOVER[data["lang"]]]]
     change(conversation_id, edit)
     return {"ok": True}
 

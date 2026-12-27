@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your delivery</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:15px/1.5 "Segoe UI",system-ui,sans-serif;color:#1d2733;background:linear-gradient(#0f766e 0 230px,#eef1f4 230px)}
+main{width:min(400px,92vw);margin:0 auto;padding-top:56px}
+h1{color:#fff;font-size:24px;margin:0}main>p{color:#d5efec;margin:4px 0 22px}
+form{background:#fff;border-radius:8px;padding:26px;box-shadow:0 6px 24px #0002}
+label{display:block;font-weight:600;margin-bottom:5px}
+input{width:100%;font:inherit;padding:10px 12px;border:1px solid #c3cbd3;border-radius:5px;margin-bottom:16px}
+button{width:100%;font:inherit;font-weight:600;padding:11px;border:0;border-radius:5px;background:#0f766e;color:#fff;cursor:pointer}
+#error{color:#a40000;min-height:22px;margin:10px 0 0;text-align:center}
+footer{text-align:center;margin-top:16px;font-size:13px}a{color:#0f766e}
+</style>
+<main><h1>Track your delivery</h1><p>Reply to the message about your order</p>
+<form id="form"><label for="awb">AWB (tracking) number</label><input id="awb" required>
+<label for="password">Password</label><input id="password" type="password" required>
+<button>Open my chat</button><p id="error"></p></form>
+<footer><a href="/console">Ops team sign in</a></footer></main>
+<script>
+document.getElementById("form").onsubmit = async e => {
+  e.preventDefault();
+  const error = document.getElementById("error"); error.textContent = "";
+  try {
+    const r = await fetch("/api/customer/login", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({awb: document.getElementById("awb").value, password: document.getElementById("password").value})});
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail);
+    location.href = "/chat/" + data.conversation_id;
+  } catch (err) { error.textContent = err.message || "Please try again"; }
+};
+</script>
