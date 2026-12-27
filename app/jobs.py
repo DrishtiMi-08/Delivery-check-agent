@@ -41,9 +41,30 @@ def send_reminders(now=None, wait_minutes=None):
                 data["timeline"] += [["agent", REMINDER[data["lang"]]], ["system", "reminder sent"]]
             services.store.save(conversation_id, api_key, data)
 
+def auto_contact():
+    """Reads new failed deliveries from the TMS and sends the first message, a few per round."""
+    from .api import eval_routes
+    key = os.getenv("TMS_API_KEY")
+    if not key or os.getenv("AUTO_CONTACT", "1") != "1":
+        return
+    done = {data["ndr"]["awb"] for _, _, data in services.store.all_chats()}
+    batch = int(os.getenv("AUTO_BATCH", "5"))                      # keeps us under 30 requests a minute
+    room = min(batch, int(os.getenv("AUTO_MAX", "20")) - len(done))  # demo limit
+    page = 1
+    while room > 0 and page:
+        listing = services.client_for(key).list_ndrs(page)
+        for ndr in listing["data"]:
+            if room > 0 and ndr["awb"] not in done:
+                try:
+                    eval_routes.start(eval_routes.Start(awb=ndr["awb"], tms_api_key=key))
+                except Exception as error:                          # e.g. opted out: move on
+                    logging.warning("could not contact one customer: %s", type(error).__name__)
+                room -= 1
+        page = listing.get("next_page")
+
 def _loop(seconds):
     while True:
-        for job in (retry_opt_outs, send_reminders):
+        for job in (retry_opt_outs, auto_contact, send_reminders):
             try:
                 job()
             except Exception as error:

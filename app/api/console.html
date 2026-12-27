@@ -35,6 +35,7 @@ form.reply{display:flex;gap:8px;margin-top:10px}form.reply input{flex:1;min-widt
 @media(max-width:1000px){.layout{flex-direction:column}#record{width:100%;position:static}.records{width:100%}}
 </style>
 
+<style>#awb,#start{display:none}</style>
 <header><b>Delivery Records</b><button id="out" hidden>Sign out</button></header>
 <form id="login"><h2>Ops team sign in</h2><p>Failed delivery follow-up records</p>
 <label for="token">Password</label><input id="token" type="password" autocomplete="current-password" required>
@@ -108,7 +109,7 @@ function draw() {
   $("ndrs").replaceChildren(...ndrs.map(n => {
     const c = chats.find(x => x.awb === n.awb);
     return row([n.awb, n.brand, n.address.city, words(n.reason_code), "Rs " + n.cod_amount, c ? STATUS[c.state] : "Not contacted"],
-      c?.id, c ? "View" : "Start chat", () => c ? show(c.id) : start(n.awb));
+      c?.id, c ? "View" : "", () => c ? show(c.id) : start(n.awb));
   }));
   const q = $("search").value.toLowerCase();
   const rows = chats.filter(c => (!$("filter").value || c.state === $("filter").value)

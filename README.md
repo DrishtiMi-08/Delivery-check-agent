@@ -12,10 +12,10 @@ Open `/console` and enter this password:
 It is a demo password for synthetic sandbox data only. Customers do not log in: each conversation has its own private link.
 
 ## Try it
-1. Sign in at `/console` and press **Start chat** next to a failed delivery. This stands for sending the first message to the customer.
+1. Sign in at `/console`. The agent reads failed deliveries and sends the first message by itself (up to 5 a minute, 20 in total for this demo). The console is for supervising.
 2. Press **Open customer's chat page** and reply as the customer: `tomorrow evening`, then `yes`.
 3. Back in the console, check the status, outcome and history.
-4. Start another chat and press **Take over** to reply as the ops team.
+4. Open another chat and press **Take over** to reply as the ops team.
 5. Open **Contact records** to search, filter or download the records as CSV.
 
 ## Screens
@@ -60,7 +60,7 @@ The eval run scored 279/279. The rules were tuned on those same samples, so this
 | Discovery note | Done: `docs/discovery.md` |
 | TMS retries, rate limit, idempotent writes | Done |
 | Pagination | Done in the failed delivery list |
-| Automatic polling or webhook for new failures | Not built: chats start from the console or the eval hook |
+| Automatic contact of new failures | Done by polling every minute. Webhook not built |
 | Chat in English, Hinglish, Hindi, Tamil | Done, rule based (no AI model) |
 | Customer web chat | Done |
 | Pincode serviceability check | Done |
